@@ -483,8 +483,12 @@ class SessionAuthority:
         if text is None:
             text = payload.get('native_text_v1', {}).get('event', {}).get('text', '')
         from gateway.session_queued_controls import queued_controls
+        # The automation descriptor ``session_automation.admission_display`` reads its card from.
+        automation = bool(payload.get('local_automation_v1') or (payload.get('native_text_v1') or {}).get('automation'))
         return PendingAdmission(**vars(self._receipt(row)), input_id=row['request_id'], text=text,
-                                controls=queued_controls(self, row), steering=row['outcome'] == STEERING)
+                                controls=queued_controls(self, row), steering=row['outcome'] == STEERING,
+                                client=(payload.get('surface_v1') or {}).get('client'), automation=automation,
+                                display_kind=(payload.get('display_v1') or {}).get('kind'))
 
     def _publish_pending(self, ref):
         from gateway.session_retirement import restore_retired
@@ -757,7 +761,7 @@ class SessionAuthority:
                       api_target=None, hosted=None):
         self._require_admission_open(queue_only=queue_only)
         if (request.intent != 'queue' or not {'text'} <= set(request.payload) <= {
-                'text', 'attachments', 'finite', 'unattended', 'surface', 'voice_context', 'interrupted',
+                'text', 'attachments', 'finite', 'unattended', 'hermes_launched', 'surface', 'voice_context', 'interrupted',
                 'voice_turn', 'display_kind', 'title_preview', 'turn_author', 'api_text', 'model_override', 'clarify_batch',
                 'client'}
                 or not isinstance(request.payload['text'], str)):

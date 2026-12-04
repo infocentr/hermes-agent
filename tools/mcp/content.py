@@ -7,8 +7,8 @@ import json
 import logging
 import mimetypes
 from typing import Any, Dict, List, Optional, Tuple
-from tools.ansi_strip import strip_unicode_tags
-from tools.mcp.common import exact_mcp_identifier, mcp_field
+from utils.text import strip_unicode_tags
+from tools.mcp.state import exact_mcp_identifier, mcp_field
 from tools.mcp.schema import mcp_prefixed_tool_name
 from tools.results import truncate_head_tail
 
@@ -44,7 +44,9 @@ def _is_reserved_mcp_meta_key(key: str) -> bool:
     slash = key.find("/")
     if slash <= 0:
         return False
-    labels = key[:slash].split(".")
+    labels = [part.lower() for part in key[:slash].split(".")]
+    if len(labels) >= 2 and labels[0] in ("io", "org") and labels[1] == "modelcontextprotocol":
+        return True
     return any(label in ("modelcontextprotocol", "mcp") and i < len(labels) - 1 for i, label in enumerate(labels))
 
 

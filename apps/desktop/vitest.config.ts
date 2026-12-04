@@ -1,15 +1,45 @@
 import type { TestProjectConfiguration } from 'vitest/config'
 import { defineConfig } from 'vitest/config'
 
+// Node-only tests under src/ that declare `@vitest-environment node` (mostly real loopback
+// WebSocket wire contracts). Keeping them in their own project guarantees they never enter
+// a shared jsdom worker when `isolate: false` is enabled on `ui`.
+const UI_NODE_FILES = [
+  'src/api/canonical-attach-snapshot.test.ts',
+  'src/api/canonical-bot-relay-deliver.test.ts',
+  'src/api/canonical-busy-control-attach.test.ts',
+  'src/api/canonical-clarify-batch.test.ts',
+  'src/api/canonical-clarify-prompt.test.ts',
+  'src/api/canonical-create-options.test.ts',
+  'src/api/canonical-producer-contract.test.ts',
+  'src/api/canonical-profile-route.test.ts',
+  'src/api/canonical-protocol-wire.test.ts',
+  'src/api/canonical-reasoning-config-set.test.ts',
+  'src/api/canonical-reasoning-generation-adoption.test.ts',
+  'src/api/canonical-reconnect-replay-owner.test.ts',
+  'src/api/canonical-rewind-redial-profile.test.ts',
+  'src/api/canonical-watch-window-resume.test.ts',
+  'src/api/remote-authority-wire.test.ts',
+  'src/api/remote-canonical-negotiation.test.ts',
+  'src/app/capabilities/catalog/catalog-download.test.ts',
+  'src/hover-variant.test.ts',
+  'src/plugins/hermes-bots/canonical-group-send-windows.test.ts',
+  'src/plugins/hermes-bots/canonical-group-send.test.ts',
+  'src/touch-styles.test.ts'
+]
+
 const reactUi: TestProjectConfiguration = {
   extends: './vite.config.ts',
   test: {
     name: 'ui',
     environment: 'jsdom',
+    isolate: false,
+    sequence: { shuffle: true },
     // Keep padding regressions observable instead of mocking the stylesheet away.
     css: { include: [/status-stack\.css$/] },
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    exclude: UI_NODE_FILES,
     globals: true,
     // React 19.1+ stubs `react`.act to undefined in the production build;
     // @testing-library/react's act() delegates to it and throws
@@ -27,6 +57,9 @@ const reactUi: TestProjectConfiguration = {
     // 32-core runner. Our runner-downgrade carry puts js-tests.yml on the free
     // 4-vCPU image, where the same cold-start cost lands on ~8x less CPU, so
     // raise the headroom in the same spirit and for the same reason.
+    // (2026-12-04: upstream raised this project to 30s and moved the jsdom-free
+    // files into `uiNode`, which keeps upstream's 30s; this jsdom project
+    // keeps the higher local values.)
     testTimeout: 45_000,
     hookTimeout: 60_000,
     // `retry` is for a different failure than the timeouts: on 4 cores this
@@ -39,6 +72,21 @@ const reactUi: TestProjectConfiguration = {
     // this to masking the whole js-tests lane, which would throw away the only
     // JS signal we have. Drop with the runner downgrade.
     retry: 2
+  }
+}
+
+const uiNode: TestProjectConfiguration = {
+  extends: './vite.config.ts',
+  test: {
+    name: 'ui-node',
+    environment: 'node',
+    isolate: false,
+    sequence: { shuffle: true },
+    include: UI_NODE_FILES,
+    globals: true,
+    env: { NODE_ENV: 'development' },
+    testTimeout: 30_000,
+    hookTimeout: 30_000
   }
 }
 
@@ -63,6 +111,6 @@ const electronNative: TestProjectConfiguration = {
 export default defineConfig({
   test: {
     globalSetup: ['./vitest.run-tmp.ts'],
-    projects: [reactUi, electronNative]
+    projects: [reactUi, uiNode, electronNative]
   }
 })
