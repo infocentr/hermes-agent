@@ -85,6 +85,8 @@ export function createUiTestProjects(
     test: {
       name: 'ui-node',
       environment: 'node',
+      // Exercise the real Tailwind output in the relational utilities test.
+      css: { include: [/\/styles\.css\?inline$/] },
       isolate: false,
       sequence: { shuffle: true },
       setupFiles: ['./vitest.node-setup.ts'],
